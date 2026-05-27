@@ -1,0 +1,379 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "role": { "type": "string", "enum": ["student", "admin", "staff"] },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "TrainingApplication": {
+      "title": "Training Application",
+      "description": "Application for training programs",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "courseId": { "type": "string" },
+        "currentSkills": { "type": "string" },
+        "desiredSkills": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "appliedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "phone", "status"]
+    },
+    "Blog": {
+      "title": "Blog Post",
+      "description": "Article or news update",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "slug": { "type": "string" },
+        "content": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "imageUrl": { "type": "string" },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "content", "authorId"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Available training program",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "duration": { "type": "string" },
+        "level": { "type": "string" },
+        "outcomes": { "type": "array", "items": { "type": "string" } },
+        "hasCertificate": { "type": "boolean" },
+        "category": { "type": "string" },
+        "instructorId": { "type": "string" },
+        "price": { "type": "number" }
+      },
+      "required": ["title", "description"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Issued certificate to students",
+      "type": "object",
+      "properties": {
+        "certificateId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "courseName": { "type": "string" },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "verified": { "type": "boolean" }
+      },
+      "required": ["certificateId", "userId", "userName", "courseName"]
+    },
+    "ProjectRequest": {
+      "title": "Project Request",
+      "description": "Service request from customer or student",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "in-progress", "completed", "delivered", "rejected"] },
+        "trackingId": { "type": "string" },
+        "assignedStaffId": { "type": "string" },
+        "userId": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "deliveredFileUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "description", "status", "trackingId"]
+    },
+    "ChatMessage": {
+      "title": "Chat Message",
+      "description": "Communication message in various channels",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "text"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message"]
+    },
+    "Result": {
+      "title": "Course Result",
+      "description": "Student grade and feedback",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "grade": { "type": "string" },
+        "feedback": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "courseId", "grade"]
+    },
+    "PortfolioProject": {
+      "title": "Portfolio Project",
+      "description": "Work showcased in the portfolio",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "tech": { "type": "string" },
+        "img": { "type": "string" },
+        "link": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "img"]
+    },
+    "CommunityPost": {
+      "title": "Community Post",
+      "description": "Forum post or discussion thread",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "content", "authorId", "category"]
+    },
+    "Contract": {
+      "title": "Contract / Inquiry",
+      "description": "Business inquiry or project contract request",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message"]
+    },
+    "StaffFile": {
+      "title": "Staff File",
+      "description": "File managed by staff",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "url": { "type": "string" },
+        "type": { "type": "string" },
+        "uploadedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "url", "uploadedBy"]
+    },
+    "CourseMaterial": {
+      "title": "Course Material",
+      "description": "Material uploaded for a course",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "fileName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "title", "url"]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Booked consultation request",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "type": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "time"]
+    },
+    "CourseModule": {
+      "title": "Course Module",
+      "description": "Lesson content for a course",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "order": { "type": "number" },
+        "materials": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "title", "content", "order"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Global announcement for all users",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "authorId", "priority"]
+    },
+    "Stat": {
+      "title": "Global Statistic",
+      "description": "Aggregated stats for the dashboard",
+      "type": "object",
+      "properties": {
+        "value": { "type": "number" },
+        "label": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["value", "label"]
+    },
+    "DeletedUser": {
+      "title": "Deleted User Record",
+      "description": "Record of a deleted user ID",
+      "type": "object",
+      "properties": {
+        "deletedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deletedAt"]
+    },
+    "RecentUpdate": {
+      "title": "Recent Update",
+      "description": "Feed updates or system news displayed on the homepage",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "date": { "type": "string" },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "date", "authorId"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "User",
+      "description": "User profile data"
+    },
+    "deleted_users": {
+      "schema": "DeletedUser",
+      "description": "System record of deleted user IDs"
+    },
+    "applications": {
+      "schema": "TrainingApplication",
+      "description": "Requests for training programs"
+    },
+    "blog": {
+      "schema": "Blog",
+      "description": "Organization news and articles"
+    },
+    "courses": {
+      "schema": "Course",
+      "description": "Catalog of training programs"
+    },
+    "course_modules": {
+      "schema": "CourseModule",
+      "description": "Lessons and materials for courses"
+    },
+    "project_requests": {
+      "schema": "ProjectRequest",
+      "description": "Customer and student service requests"
+    },
+    "project_requests/{projectId}/messages": {
+      "schema": "ChatMessage",
+      "description": "Messages within a project request"
+    },
+    "notifications": {
+      "schema": "Notification",
+      "description": "User notifications"
+    },
+    "results": {
+      "schema": "Result",
+      "description": "Student grades and feedback"
+    },
+    "portfolio": {
+      "schema": "PortfolioProject",
+      "description": "Showcased work"
+    },
+    "community_posts": {
+      "schema": "CommunityPost",
+      "description": "Community forum threads"
+    },
+    "community_posts/{postId}/comments": {
+      "schema": "ChatMessage",
+      "description": "Comments on community posts"
+    },
+    "contracts": {
+      "schema": "Contract",
+      "description": "Inquiries and contracts from the contact page"
+    },
+    "staff_files": {
+      "schema": "StaffFile",
+      "description": "Files managed by team members"
+    },
+    "course_materials": {
+      "schema": "CourseMaterial",
+      "description": "Resources for training"
+    },
+    "staff_admin_chats/{chatId}/messages": {
+      "schema": "ChatMessage",
+      "description": "Internal internal communications between staff and admins"
+    },
+    "consultations": {
+      "schema": "Consultation",
+      "description": "Consultation bookings"
+    },
+    "certificates": {
+      "schema": "Certificate",
+      "description": "Issued and verifiable certificates"
+    },
+    "announcements": {
+      "schema": "Announcement",
+      "description": "Global updates and news"
+    },
+    "stats": {
+      "schema": "Stat",
+      "description": "Global platform statistics"
+    },
+    "recent_updates": {
+      "schema": "RecentUpdate",
+      "description": "Recent updates on the home screen"
+    }
+  }
+}

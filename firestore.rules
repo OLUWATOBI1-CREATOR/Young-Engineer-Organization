@@ -1,0 +1,323 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // --- Connection Verification Path ---
+    match /test/connection {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+    match /test/{id} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    // --- Public Stats Access ---
+    match /stats/{statId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function getEmail() {
+      return ('email' in request.auth.token && request.auth.token.email != null) ? request.auth.token.email.lower() : '';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        getEmail() == 'davidarulefela@gmail.com' ||
+        getEmail().matches('.*\\+admin@.*') ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isStaff() {
+      return isVerified() && (
+        isAdmin() ||
+        (getEmail() != '' && getEmail().matches('.*\\+staff@.*')) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'staff')
+      );
+    }
+
+    // --- Users Collection (Pillar 6: PII Isolation) ---
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['uid', 'email', 'role']) &&
+               data.uid == userId &&
+               data.email is string && data.email.size() <= 100 &&
+               (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100)) &&
+               (!('photoURL' in data) || data.photoURL is string) &&
+               data.role in ['student', 'admin', 'staff'];
+      }
+
+      allow get: if isSignedIn() && (request.auth.uid == userId || isStaff());
+      allow list: if isStaff();
+
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidUser(incoming()) && (
+        incoming().role == 'student' || 
+        (incoming().role == 'admin' && getEmail() != '' && (getEmail() == 'davidarulefela@gmail.com' || getEmail().matches('.*\\+admin@.*') || incoming().email.lower() == 'davidarulefela@gmail.com' || incoming().email.lower().matches('.*\\+admin@.*'))) ||
+        (incoming().role == 'staff' && getEmail() != '' && (getEmail().matches('.*\\+staff@.*') || incoming().email.lower().matches('.*\\+staff@.*')))
+      );
+
+      allow update: if (isSignedIn() && request.auth.uid == userId && isValidUser(incoming()) && (
+        // Prevent role escalation by self
+        incoming().role == existing().role &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        (!('createdAt' in incoming().diff(existing()).affectedKeys()) || incoming().createdAt == existing().createdAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'phoneNumber', 'firstName', 'lastName', 'updatedAt', 'createdAt', 'uid', 'email', 'role'])
+      )) || isAdmin();
+
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+
+    // --- Deleted Users ---
+    match /deleted_users/{userId} {
+      allow get: if true;
+      allow write: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+    }
+
+    // --- Courses (Public Read) ---
+    match /courses/{courseId} {
+      function isValidCourse(data) {
+        return data.keys().hasAll(['title', 'description']) &&
+               data.title is string && data.title.size() <= 200 &&
+               data.description is string && data.description.size() <= 4000;
+      }
+      allow list: if true;
+      allow get: if isValidId(courseId);
+      allow write: if isStaff() && isValidCourse(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // --- Applications (Pillar 1: Master Gate) ---
+    match /applications/{appId} {
+      function isValidApplication(data) {
+        return data.keys().hasAll(['userId', 'fullName', 'phone', 'status']) &&
+               data.userId is string && data.userId.size() <= 128 &&
+               data.fullName is string && data.fullName.size() <= 100 &&
+               data.phone is string && data.phone.size() <= 25 &&
+               data.status in ['pending', 'approved', 'rejected'];
+      }
+      allow get: if isValidId(appId) && isVerified() && (resource.data.userId == request.auth.uid || isStaff());
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || isStaff());
+      
+      allow create: if isValidId(appId) && isVerified() && incoming().userId == request.auth.uid && 
+                    isValidApplication(incoming()) && 
+                    incoming().status == 'pending' &&
+                    exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isValidId(appId) && (
+        (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['status'])) || 
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // --- Blog ---
+    match /blog/{postId} {
+      allow list: if true;
+      allow get: if isValidId(postId);
+      allow write: if isAdmin() && isValidId(postId);
+    }
+
+    // --- Project Requests ---
+    match /project_requests/{requestId} {
+      function isValidRequest(data) {
+        return data.keys().hasAll(['name', 'email', 'description', 'status', 'trackingId']) &&
+               data.name is string && data.name.size() <= 100 &&
+               data.email is string && data.email.size() <= 100 &&
+               data.description is string && data.description.size() <= 5000 &&
+               data.status in ['pending', 'approved', 'in-progress', 'completed', 'delivered', 'rejected'] &&
+               data.trackingId is string && data.trackingId.size() <= 100;
+      }
+
+      allow get: if isValidId(requestId) && (isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid) || resource.data.trackingId != null);
+      allow list: if isStaff() || (isSignedIn() && resource.data.userId == request.auth.uid) || resource.data.trackingId != null;
+
+      allow create: if isValidId(requestId) && isValidRequest(incoming()) && (
+        (isSignedIn() && incoming().get('userId', null) == request.auth.uid) ||
+        (!isSignedIn() && !('userId' in incoming()))
+      );
+
+      allow update: if isValidId(requestId) && (
+        isStaff() || 
+        (isSignedIn() && existing().get('userId', null) == request.auth.uid && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['description']) &&
+         incoming().description is string && incoming().description.size() <= 5000)
+      );
+
+      match /messages/{messageId} {
+        allow read: if isValidId(messageId) && (isStaff() || (isSignedIn() && get(/databases/$(database)/documents/project_requests/$(requestId)).data.get('userId', null) == request.auth.uid) || get(/databases/$(database)/documents/project_requests/$(requestId)).data.trackingId != null);
+        allow create: if isValidId(messageId) && (isStaff() || 
+                      (isSignedIn() && get(/databases/$(database)/documents/project_requests/$(requestId)).data.get('userId', null) == request.auth.uid) || 
+                      get(/databases/$(database)/documents/project_requests/$(requestId)).data.trackingId != null) && 
+                      incoming().text is string && incoming().text.size() <= 1000;
+      }
+    }
+
+    // --- Certificates ---
+    match /certificates/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || resource.data.studentEmail == getEmail() || isStaff());
+      allow write: if isStaff();
+    }
+
+    // --- Results ---
+    match /results/{resId} {
+      allow get: if isValidId(resId) && isVerified() && (resource.data.studentId == request.auth.uid || isStaff());
+      allow list: if isVerified() && (resource.data.studentId == request.auth.uid || isStaff());
+      allow write: if isStaff();
+    }
+
+    // --- Course Modules ---
+    match /course_modules/{modId} {
+      allow get: if isValidId(modId);
+      allow list: if isVerified();
+      allow write: if isStaff();
+    }
+
+    match /course_materials/{matId} {
+      allow get: if isValidId(matId);
+      allow list: if isVerified();
+      allow write: if isStaff();
+    }
+
+    // --- Consultations ---
+    match /consultations/{conId} {
+      allow create: if isVerified() && incoming().userId == request.auth.uid;
+      allow get: if isValidId(conId) && isVerified() && (resource.data.userId == request.auth.uid || isStaff());
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || isStaff());
+      allow delete: if isStaff();
+    }
+
+    // --- Community Posts ---
+    match /community_posts/{postId} {
+      function isValidPost(data) {
+        return data.keys().hasAll(['title', 'content', 'authorId', 'category']) &&
+               data.title is string && data.title.size() <= 200 &&
+               data.content is string && data.content.size() <= 10000 &&
+               data.authorId == request.auth.uid;
+      }
+      allow get: if isValidId(postId);
+      allow list: if true;
+      allow create: if isValidId(postId) && isVerified() && isValidPost(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(postId) && isVerified() && (
+        (resource.data.authorId == request.auth.uid && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'updatedAt']) &&
+         incoming().updatedAt == request.time &&
+         isValidPost(incoming())) || 
+        isStaff()
+      );
+      allow delete: if isStaff();
+
+      match /comments/{commentId} {
+        allow read: if isValidId(commentId);
+        allow create: if isValidId(commentId) && isVerified() && 
+                      incoming().authorId == request.auth.uid &&
+                      incoming().text is string && incoming().text.size() <= 1000;
+        allow delete: if isVerified() && (resource.data.authorId == request.auth.uid || isStaff());
+      }
+    }
+
+    // --- Notifications ---
+    match /notifications/{noteId} {
+      allow get: if isValidId(noteId) && isVerified() && (resource.data.userId == request.auth.uid || resource.data.userId == 'all');
+      allow list: if isVerified() && (resource.data.userId == request.auth.uid || resource.data.userId == 'all');
+      allow create: if isValidId(noteId) && isStaff();
+      allow update: if isValidId(noteId) && isVerified() && resource.data.userId == request.auth.uid && 
+                    incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+    }
+
+    // --- Portfolio ---
+    match /portfolio/{projId} {
+      allow get: if isValidId(projId);
+      allow list: if true;
+      allow write: if isAdmin() && isValidId(projId);
+    }
+
+    
+    // --- Announcements ---
+    match /announcements/{annId} {
+      allow get: if isValidId(annId);
+      allow list: if true;
+      allow write: if isAdmin() && isValidId(annId);
+    }
+
+    // --- Contracts ---
+    match /contracts/{contractId} {
+      allow create: if isValidId(contractId) &&
+                    incoming().keys().hasAll(['name', 'email', 'message']) &&
+                    incoming().name is string && incoming().name.size() <= 100 &&
+                    incoming().email is string && incoming().email.size() <= 100 &&
+                    incoming().message is string && incoming().message.size() <= 2000;
+      allow read, update, delete: if isStaff();
+    }
+
+    // --- Staff Admin Internal ---
+    match /staff_admin_chats/{chatId} {
+      allow read, write: if isStaff();
+      match /messages/{msgId} { 
+        allow read, write: if isStaff();
+      }
+    }
+
+    match /staff_files/{fileId} {
+      allow read, write: if isStaff();
+    }
+
+    // --- Recent Updates ---
+    match /recent_updates/{updateId} {
+      function isValidRecentUpdate(data) {
+        return data.keys().hasAll(['title', 'date', 'authorId']) &&
+               data.title is string && data.title.size() <= 200 &&
+               data.date is string && data.date.size() <= 100 &&
+               data.authorId is string && data.authorId.size() <= 128;
+      }
+
+      allow list: if true;
+      allow get: if isValidId(updateId);
+      allow create: if isValidId(updateId) && isAdmin() && isValidRecentUpdate(incoming()) && incoming().createdAt == request.time;
+      allow delete: if isValidId(updateId) && isAdmin();
+    }
+
+    // --- Live Training Classes ---
+    match /live_classes/{courseId} {
+      allow read: if isVerified();
+      allow write: if isStaff();
+
+      match /messages/{msgId} {
+        allow read: if isVerified();
+        allow create: if isVerified() && incoming().text is string && incoming().text.size() <= 1000;
+        allow delete: if isStaff();
+      }
+    }
+
+    // --- Final Fallback: Default Deny ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
